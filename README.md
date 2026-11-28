@@ -13,6 +13,37 @@
 手机(4G/5G) ──https──> 你的 VPS:8081 ──反向长轮询──> 家里电脑 127.0.0.1:3080
 ```
 
+## 一键安装
+
+**Windows**
+
+```powershell
+.\install\install.ps1 -Server http://<VPS_IP>:8081 -Token <token>
+```
+
+**Linux / macOS**
+
+```sh
+bash install/install.sh --server http://<VPS_IP>:8081 --token <token>
+```
+
+两件事都自动做了：装 `dsh-mobile-chat` 插件、把客户端设成开机自启。装完会跑一次自检：
+
+```
+✓ Node  22.22.2
+✓ 插件 dsh-mobile-chat  已安装（profile: web）
+✓ 服务器  http://8.137.217.147:8081 可达（tenant: me）
+✓ 隧道  在线，11 路等待
+```
+
+## 自检
+
+```sh
+dsh-relay doctor --server http://<VPS_IP>:8081
+```
+
+哪一项是 `✗`，下面会给对应修法。
+
 ## 安装
 
 ```sh

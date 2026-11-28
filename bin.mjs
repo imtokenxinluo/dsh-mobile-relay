@@ -11,6 +11,8 @@
  */
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -20,8 +22,64 @@ function run(script, args) {
   child.on('exit', (code) => process.exit(code ?? 0))
 }
 
-function help() {
-  console.log(`dsh-mobile-relay
+function argOf(args, name, fallback) {
+  const index = args.indexOf(name)
+  return index >= 0 && args[index + 1] !== undefined ? args[index + 1] : fallback
+}
+
+/** Self-check: what works, what is missing, and what to do next. */
+async function doctor(rest) {
+  const server = String(argOf(rest, '--server', process.env.DSH_RELAY_SERVER ?? '')).replace(/\/+$/, '')
+  const lines = []
+  const ok = (label, detail) => lines.push({ ok: true, label, detail })
+  const bad = (label, detail) => lines.push({ ok: false, label, detail })
+
+  const major = Number(process.versions.node.split('.')[0])
+  if (major >= 20) ok('Node', process.versions.node)
+  else bad('Node', `${process.versions.node}（需要 >= 20）`)
+
+  const home = process.env.DSH_HOME ?? path.join(os.homedir(), '.dsh')
+  const profiles = path.join(home, 'profiles')
+  let profile = null
+  try {
+    for (const entry of fs.readdirSync(profiles)) {
+      if (fs.existsSync(path.join(profiles, entry, 'node_modules', 'dsh-mobile-chat', 'package.json'))) {
+        profile = entry
+        break
+      }
+    }
+  } catch {
+    /* DSH 没装过，往下走 */
+  }
+  if (profile !== null) ok('插件 dsh-mobile-chat', `已安装（profile: ${profile}）`)
+  else bad('插件 dsh-mobile-chat', `未安装（在 ${profiles} 下没找到）`)
+
+  if (server === '') {
+    bad('服务器', '未提供（--server http://你的地址:8081）')
+  } else {
+    try {
+      const response = await fetch(`${server}/_relay/health`, { signal: AbortSignal.timeout(6000) })
+      const body = await response.json()
+      ok('服务器', `${server} 可达（tenant: ${body.tenant ?? '?'}）`)
+      if (body.online === true) ok('隧道', `在线，${body.waiting ?? 0} 路等待`)
+      else bad('隧道', '客户端未连接（本机 client 没在跑，或 token 不对）')
+    } catch (error) {
+      bad('服务器', `${server} 连不上：${error.message}`)
+    }
+  }
+
+  for (const line of lines) {
+    console.log(`${line.ok ? '✓' : '✗'} ${line.label}${line.detail === '' ? '' : `  ${line.detail}`}`)
+  }
+  if (lines.some((line) => !line.ok)) {
+    console.log('\n修法：')
+    console.log('  ✗ 插件    → npx @deepseek-ai/dsh plugin --profile web add dsh-mobile-chat')
+    console.log('  ✗ 隧道    → dsh-relay client --server <地址> --token <token>')
+    process.exitCode = 1
+  }
+}
+
+function help() {  console.log(`dsh-mobile-relay
 
   add <id> [--port N] [--tenants <file>]   在服务器上创建租户
   list                                     列出租户
@@ -41,8 +99,7 @@ function help() {
 `)
 }
 
-async function main() {
-  const [, , command, ...rest] = process.argv
+async function main() {  const [, , command, ...rest] = process.argv
   switch (command) {
     case 'server':
       return run('relay.mjs', rest)
@@ -64,6 +121,8 @@ async function main() {
       console.log(response === null ? '连不上' : JSON.stringify(await response.json()))
       return
     }
+    case 'doctor':
+      return doctor(rest)
     default:
       help()
   }
