@@ -19,7 +19,7 @@ for (let index = 2; index < process.argv.length; index += 2) {
 const SERVER = String(args.get('server') ?? '').replace(/\/+$/, '')
 const TOKEN = String(args.get('token') ?? '')
 const TARGET = String(args.get('target') ?? 'http://127.0.0.1:3080').replace(/\/+$/, '')
-const PARALLEL = Number(args.get('parallel') ?? 4)
+const PARALLEL = Number(args.get('parallel') ?? 12)
 
 if (SERVER === '' || TOKEN === '') {
   console.error('需要 --server 与 --token')
