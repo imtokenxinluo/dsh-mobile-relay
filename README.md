@@ -21,6 +21,25 @@ npm i -g dsh-mobile-relay
 
 需要 Node 20+。
 
+### 从源码运行（不用 npm）
+
+```sh
+git clone https://github.com/imtokenxinluo/dsh-mobile-relay.git
+cd dsh-mobile-relay
+
+node bin.mjs add me --port 8081        # 服务器上：开租户
+node bin.mjs server --host 0.0.0.0     # 服务器上：起服务
+
+node bin.mjs client --server http://<VPS_IP>:8081 --token <token>   # 电脑上：连过去
+```
+
+想装成全局命令：
+
+```sh
+npm i -g .
+dsh-relay list
+```
+
 ## 服务器侧（有公网 IP 的机器）
 
 ```sh
