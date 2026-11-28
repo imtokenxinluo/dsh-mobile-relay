@@ -1,0 +1,23 @@
+[Unit]
+Description=DSH relay (multi-tenant tunnel for dsh-mobile-chat)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/dsh-relay
+ExecStart=/usr/bin/node /opt/dsh-relay/relay.mjs --host 127.0.0.1
+Restart=always
+RestartSec=3
+# 设备凭据不落盘：只留标准输出，交给 journald 按天轮转
+StandardOutput=journal
+StandardError=journal
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/opt/dsh-relay
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

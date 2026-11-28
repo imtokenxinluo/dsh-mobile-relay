@@ -1,0 +1,21 @@
+# 每个租户一个站点：域名 → 本机端口，顺便把 HTTP 自动跳 HTTPS。
+# 备案通过后把 relay.example.com / user1.example.com 换成自己的域名。
+{
+  email admin@example.com
+}
+
+# 每个租户一个子域名，端口按 tenants.json 里的分配
+user1.example.com {
+  encode zstd gzip
+  reverse_proxy 127.0.0.1:8081 {
+    # 长轮询要关掉缓冲，否则请求会攒着不发
+    flush_interval -1
+  }
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options nosniff
+    Referrer-Policy no-referrer
+  }
+}
+
+# 只暴露手机页，桌面 UI 与控制面由 relay 的白名单挡掉（404）

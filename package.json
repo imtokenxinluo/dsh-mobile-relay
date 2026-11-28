@@ -1,0 +1,35 @@
+{
+  "name": "dsh-mobile-relay",
+  "version": "0.1.1",
+  "description": "Expose the DSH mobile page to the internet through your own relay server: reverse long-poll tunnel, path-whitelisted, zero dependencies.",
+  "type": "module",
+  "bin": {
+    "dsh-relay": "bin.mjs"
+  },
+  "files": [
+    "bin.mjs",
+    "relay.mjs",
+    "client.mjs",
+    "admin.mjs",
+    "deploy",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "tunnel",
+    "relay",
+    "lan",
+    "mobile"
+  ],
+  "license": "MIT",
+  "author": "luoxin10086",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/luoxin10086/dsh-mobile-relay"
+  }
+}

@@ -1,0 +1,5 @@
+node_modules/
+tenants.json
+*.log
+.local-test-token
+.DS_Store
