@@ -3,3 +3,6 @@ tenants.json
 *.log
 .local-test-token
 .DS_Store
+start-client.bat
+start-client-hidden.vbs
+relay-client.log
