@@ -6,3 +6,6 @@ tenants.json
 start-client.bat
 start-client-hidden.vbs
 relay-client.log
+dsh-run.bat
+detect-test.bat
+lan-forward.mjs

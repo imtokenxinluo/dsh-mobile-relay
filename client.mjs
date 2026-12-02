@@ -8,6 +8,8 @@
  *   node client.mjs --server http://1.2.3.4:8080 --token … --target http://127.0.0.1:3080
  */
 import http from 'node:http'
+import https from 'node:https'
+import os from 'node:os'
 
 const args = new Map()
 for (let index = 2; index < process.argv.length; index += 2) {
@@ -18,15 +20,62 @@ for (let index = 2; index < process.argv.length; index += 2) {
 
 const SERVER = String(args.get('server') ?? '').replace(/\/+$/, '')
 const TOKEN = String(args.get('token') ?? '')
-const TARGET = String(args.get('target') ?? 'http://127.0.0.1:3080').replace(/\/+$/, '')
+const EXPLICIT_TARGET = String(args.get('target') ?? '').replace(/\/+$/, '')
 const PARALLEL = Number(args.get('parallel') ?? 12)
+
+/**
+ * 上游地址候选：DSH 可能绑 127.0.0.1，也可能绑某个网卡 IP（或 0.0.0.0 导致只有网卡可连）。
+ * 显式给了 --target 就只用它；否则启动时探一遍，谁能回应 /m 就用谁，之后每 30 秒复查一次。
+ */
+function targetCandidates() {
+  if (EXPLICIT_TARGET !== '') return [EXPLICIT_TARGET]
+  const out = ['http://127.0.0.1:3080']
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const item of list ?? []) {
+      if (item.family === 'IPv4' && !item.internal) out.push(`http://${item.address}:3080`)
+    }
+  }
+  return out
+}
+
+function probeTarget(candidate, timeoutMs = 1200) {
+  return new Promise((resolve) => {
+    let url
+    try { url = new URL(`${candidate}/m`) } catch { resolve(false); return }
+    const request = http.get({ hostname: url.hostname, port: url.port || 80, path: '/m', timeout: timeoutMs }, (response) => {
+      response.resume()
+      resolve(response.statusCode !== undefined)
+    })
+    request.on('timeout', () => { request.destroy(); resolve(false) })
+    request.on('error', () => resolve(false))
+  })
+}
+
+let TARGET = EXPLICIT_TARGET !== '' ? EXPLICIT_TARGET : 'http://127.0.0.1:3080'
+let target = new URL(TARGET)
+
+async function resolveTarget({ quiet = false } = {}) {
+  for (const candidate of targetCandidates()) {
+    if (await probeTarget(candidate)) {
+      if (candidate !== TARGET) {
+        TARGET = candidate
+        target = new URL(TARGET)
+        console.log(`上游切换为 ${TARGET}`)
+      }
+      return true
+    }
+  }
+  if (!quiet) console.error('上游暂时没有响应（DSH 是不是没开？）')
+  return false
+}
 
 if (SERVER === '' || TOKEN === '') {
   console.error('需要 --server 与 --token')
   process.exit(1)
 }
 
-const target = new URL(TARGET)
+// 服务端可以是 https（全部走 443），上游 DSH 仍是本机 http
+const agent = SERVER.startsWith('https:') ? https : http
 
 function isStreamPath(path) {
   return path.includes('/session/stream')
@@ -70,6 +119,9 @@ function forward(job) {
     })
     request.on('timeout', () => { request.destroy(new Error('target-timeout')) })
     request.on('error', (error) => {
+      if (error.code === 'ECONNREFUSED' || error.code === 'EHOSTUNREACH') {
+        void resolveTarget({ quiet: true })
+      }
       resolve({
         id: job.id,
         status: 502,
@@ -85,7 +137,7 @@ function forward(job) {
 async function push(payload) {
   const body = Buffer.from(JSON.stringify(payload))
   await new Promise((resolve) => {
-    const request = http.request(`${SERVER}/_tunnel/push`, {
+    const request = agent.request(`${SERVER}/_tunnel/push`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'content-length': body.length, 'x-tunnel-token': TOKEN },
     }, (response) => {
@@ -100,7 +152,7 @@ async function push(payload) {
 
 function pull() {
   return new Promise((resolve) => {
-    const request = http.request(`${SERVER}/_tunnel/pull`, {
+    const request = agent.request(`${SERVER}/_tunnel/pull`, {
       method: 'GET',
       headers: { 'x-tunnel-token': TOKEN },
       timeout: 40_000,
@@ -139,6 +191,7 @@ async function worker(index) {
   }
 }
 
+await resolveTarget({ quiet: true })
 console.log(`dsh-relay client → ${SERVER}  (target ${TARGET}, ${PARALLEL} parallel)`)
 for (let index = 0; index < PARALLEL; index += 1) {
   void worker(index)
