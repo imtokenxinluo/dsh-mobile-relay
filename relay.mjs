@@ -31,7 +31,8 @@ const REQUEST_TIMEOUT_MS = Number(args.get('request-timeout') ?? 60_000)
 const MAX_BODY_BYTES = Number(args.get('max-body') ?? 8 * 1024 * 1024)
 const RATE_LIMIT_PER_SEC = Number(args.get('rate') ?? 40)
 
-const ALLOWED = [/^\/m$/, /^\/m\//, /^\/api\/mobile\/v1\//]
+// /api/ 整体放行：各 agent 自己负责鉴权（DSH 要设备凭据，网关要访问令牌）
+const ALLOWED = [/^\/m$/, /^\/m\//, /^\/api\//]
 
 function loadTenants() {
   if (!fs.existsSync(TENANTS_FILE)) {
