@@ -1,6 +1,6 @@
 {
   "name": "dsh-mobile-relay",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Expose the DSH mobile page to the internet through your own relay server: reverse long-poll tunnel, path-whitelisted, zero dependencies.",
   "type": "module",
   "bin": {

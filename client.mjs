@@ -96,6 +96,12 @@ function forward(job) {
     const headers = { ...(job.headers ?? {}) }
     delete headers['accept-encoding']
     headers.host = target.host
+    // DSH 0.3 的 Connection 网关要求 Origin 的 authority 与 Host 一致；浏览器在 POST 上
+    // 会带 Origin: https://公网域名，而隧道把 Host 改成了本机 target（127.0.0.1:3080），
+    // 两者对不上就是 403 forbidden（GET 不带 Origin，所以页面能打开、发消息却失败）。
+    // 这里是已认证的本机转发：去掉这两个浏览器来源标记，让请求按本地 target 处理。
+    delete headers.origin
+    delete headers['sec-fetch-site']
     const request = http.request({
       hostname: target.hostname,
       port: target.port === '' ? 80 : Number(target.port),
