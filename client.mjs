@@ -102,6 +102,9 @@ function forward(job) {
     // 这里是已认证的本机转发：去掉这两个浏览器来源标记，让请求按本地 target 处理。
     delete headers.origin
     delete headers['sec-fetch-site']
+    // 标记「这条请求是从中转隧道进来的」：dsh-mobile-core 的 localOnly 控制面守卫
+    // 靠它拒绝经隧道来的 /api/relay/*（否则 DSH 绑定回环时它们看起来像本机请求）。
+    headers['x-dsh-via'] = 'relay'
     const request = http.request({
       hostname: target.hostname,
       port: target.port === '' ? 80 : Number(target.port),
